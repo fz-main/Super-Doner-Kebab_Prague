@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes">
+    <title>Super Doner Kebab | Трендовый кебаб в Праге</title>
+    <!-- Google Fonts & Font Awesome -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Leaflet (альтернатива гугл карте для плавности, но интегрируем iframe Google Maps) -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0a0a0a;
+            color: #f5f3ef;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+
+        /* МЕГА КРУТАЯ АНИМАЦИЯ ПРИ ОТКРЫТИИ - прелоадер с эффектом пламени и слайдер */
+        .intro-loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 30% 10%, #1f1b13, #030202);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 1.2s cubic-bezier(0.23, 1, 0.32, 1), visibility 0.2s;
+            backdrop-filter: blur(2px);
+        }
+
+        .intro-loader.hide {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .doner-flame {
+            position: relative;
+            width: 140px;
+            height: 140px;
+            margin-bottom: 40px;
+        }
+
+        .doner-icon {
+            font-size: 90px;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 2;
+            filter: drop-shadow(0 0 12px #ff9900);
+            animation: bounceIcon 0.6s infinite alternate;
+        }
+
+        .flame {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at center, #ff5e00, #ffbb33, transparent 70%);
+            border-radius: 50%;
+            animation: flamePulse 1.2s infinite alternate;
+            filter: blur(12px);
+            opacity: 0.7;
+        }
+
+        .flame.delay {
+            animation-delay: -0.6s;
+            opacity: 0.5;
+            filter: blur(20px);
+        }
+
+        @keyframes flamePulse {
+            0% { transform: scale(0.8); opacity: 0.4; background: #ff7e2e; }
+            100% { transform: scale(1.5); opacity: 0.9; background: #ffa448; }
+        }
+
+        @keyframes bounceIcon {
+            0% { transform: translate(-50%, -50%) scale(1); }
+            100% { transform: translate(-50%, -50%) scale(1.12); text-shadow: 0 0 20px #ff9900; }
+        }
+
+        .intro-text {
+            font-size: 2.2rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #FFB347, #FF7E05);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .intro-sub {
+            font-weight: 400;
+            color: #ccc;
+            margin-top: 12px;
+            letter-spacing: 2px;
+        }
+
+        /* ОСНОВНОЙ КОНТЕНТ */
+        .site-container {
+            opacity: 0;
+            transition: opacity 1s ease;
+        }
+
+        .site-container.visible {
+            opacity: 1;
+        }
+
+        /* Адаптивный навбар */
+        nav {
+            padding: 1.2rem 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            background: rgba(10, 10, 10, 0.85);
+            backdrop-filter: blur(12px);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            border-bottom: 1px solid rgba(255, 140, 0, 0.3);
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: 800;
+            background: linear-gradient(45deg, #ffb347, #ff6a00);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .lang-switch {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .lang-btn {
+            background: transparent;
+            border: none;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            padding: 6px 12px;
+            border-radius: 40px;
+            transition: 0.2s;
+            color: #ddd;
+            font-family: inherit;
+        }
+
+        .lang-btn.active {
+            background: #ff7e05;
+            color: #0a0a0a;
+            box-shadow: 0 0 12px rgba(255, 126, 5, 0.5);
+        }
+
+        .lang-btn:hover {
+            background: rgba(255, 126, 5, 0.4);
+            color: white;
+        }
+
+        /* Hero */
+        .hero {
+            min-height: 90vh;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            padding: 4rem 6%;
+            gap: 2rem;
+            background: linear-gradient(115deg, #0f0c08 0%, #1c160e 100%);
+        }
+
+        .hero-content {
+            flex: 1;
+        }
+
+        .hero h1 {
+            font-size: 4rem;
+            font-weight: 800;
+            line-height: 1.2;
+            background: linear-gradient(135deg, #FFF5E1, #ffb347);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .hero p {
+            font-size: 1.2rem;
+            margin: 1.5rem 0;
+            opacity: 0.9;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 18px;
+            flex-wrap: wrap;
+        }
+
+        .btn-primary {
+            background: #ff7e05;
+            border: none;
+            padding: 14px 34px;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: 0.2s;
+            color: #111;
+        }
+
+        .btn-primary:hover {
+            background: #ff9f3a;
+            transform: scale(1.04);
+            box-shadow: 0 10px 25px -5px rgba(255, 100, 0, 0.4);
+        }
+
+        .hero-image {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+        }
+
+        .hero-image i {
+            font-size: 17rem;
+            filter: drop-shadow(0 20px 30px rgba(0,0,0,0.5));
+            color: #e67e22;
+        }
+
+        /* Стили для секций */
+        section {
+            padding: 5rem 6%;
+        }
+
+        .section-title {
+            font-size: 2.7rem;
+            font-weight: 700;
+            margin-bottom: 2.5rem;
+            letter-spacing: -0.02em;
+            border-left: 6px solid #ff7e05;
+            padding-left: 1.2rem;
+        }
+
+        .advantages-grid, .services-grid, .assortment-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+            gap: 2rem;
+        }
+
+        .card {
+            background: rgba(30, 27, 22, 0.8);
+            backdrop-filter: blur(4px);
+            border-radius: 2rem;
+            padding: 2rem 1.5rem;
+            transition: all 0.3s;
+            border: 1px solid rgba(255, 126, 5, 0.2);
+            text-align: center;
+        }
+
+        .card i {
+            font-size: 3rem;
+            color: #ff9f4a;
+            margin-bottom: 1rem;
+        }
+
+        .card h3 {
+            font-size: 1.7rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .card p {
+            color: #bcb8b0;
+        }
+
+        .card:hover {
+            transform: translateY(-8px);
+            border-color: #ff7e05;
+            background: #211e18;
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.5);
+        }
+
+        .service-item, .assort-item {
+            background: rgba(0,0,0,0.45);
+            border-radius: 2rem;
+            padding: 1.8rem;
+        }
+
+        .price-tag {
+            font-weight: 800;
+            font-size: 1.4rem;
+            color: #ffb347;
+            margin-top: 12px;
+        }
+
+        /* Карта */
+        .map-container {
+            border-radius: 2rem;
+            overflow: hidden;
+            margin-top: 2rem;
+            box-shadow: 0 20px 35px -10px black;
+            border: 2px solid rgba(255, 126, 5, 0.5);
+        }
+
+        iframe {
+            width: 100%;
+            height: 450px;
+            border: 0;
+            display: block;
+        }
+
+        footer {
+            background: #050403;
+            text-align: center;
+            padding: 2rem;
+            font-size: 0.9rem;
+            border-top: 1px solid #ff7e0520;
+        }
+
+        /* адаптив */
+        @media (max-width: 780px) {
+            .hero h1 { font-size: 2.8rem; }
+            .hero-image i { font-size: 9rem; }
+            .section-title { font-size: 2rem; }
+            nav { flex-direction: column; gap: 12px; }
+            .lang-switch { margin-top: 5px; }
+        }
+
+        @media (max-width: 480px) {
+            .btn-primary { padding: 12px 24px; }
+            .card { padding: 1.2rem; }
+        }
+
+        /* анимации при скролле */
+        .fade-up {
+            opacity: 0;
+            transform: translateY(40px);
+            transition: opacity 0.8s ease, transform 0.8s ease;
+        }
+
+        .fade-up.appear {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+
+<!-- MEGA КРУТОЙ ИНТРО С АНИМАЦИЕЙ -->
+<div id="introLoader" class="intro-loader">
+    <div class="doner-flame">
+        <div class="flame"></div>
+        <div class="flame delay"></div>
+        <i class="fas fa-utensils doner-icon"></i>
+    </div>
+    <div class="intro-text">SUPER DONER KEBAB</div>
+    <div class="intro-sub">🔥 Пражский огонь | Doner Artisan 🔥</div>
+</div>
+
+<div id="siteContainer" class="site-container">
+    <nav>
+        <div class="logo"><i class="fas fa-drumstick-bite"></i> SUPER DONER</div>
+        <div class="lang-switch">
+            <button class="lang-btn active" data-lang="cs">🇨🇿 Čeština</button>
+            <button class="lang-btn" data-lang="en">🇬🇧 English</button>
+            <button class="lang-btn" data-lang="de">🇩🇪 Deutsch</button>
+            <button class="lang-btn" data-lang="ru">🇷🇺 Русский</button>
+        </div>
+    </nav>
+
+    <!-- HERO = intro -->
+    <section class="hero" id="home">
+        <div class="hero-content">
+            <h1 id="heroTitle">Super Doner Kebab</h1>
+            <p id="heroDesc">Сочный дёнер по-турецки, хрустящие овощи, секретные соусы — прямо в сердце Праги. Открыты ежедневно, только лучшие ингредиенты.</p>
+            <div class="btn-group">
+                <button class="btn-primary" id="menuBtn"><i class="fas fa-arrow-right"></i> <span id="btnText">Смотреть меню</span></button>
+                <button class="btn-primary" id="mapBtn" style="background:#2c241a;"><i class="fas fa-map-marker-alt"></i> <span id="mapBtnText">Как найти</span></button>
+            </div>
+        </div>
+        <div class="hero-image">
+            <i class="fas fa-hamburger"></i>
+        </div>
+    </section>
+
+    <!-- Преимущества -->
+    <section id="advantages">
+        <h2 class="section-title" id="advTitle">🏆 Почему мы?</h2>
+        <div class="advantages-grid">
+            <div class="card fade-up"><i class="fas fa-fire"></i><h3 id="adv1Title">Гриль-огонь</h3><p id="adv1Desc">Мясо готовится на вертикальном гриле, сочный дёнер с хрустящей корочкой.</p></div>
+            <div class="card fade-up"><i class="fas fa-leaf"></i><h3 id="adv2Title">Свежайшие овощи</h3><p id="adv2Desc">Ежедневная доставка, хрустящий салат, помидоры, перец и лук.</p></div>
+            <div class="card fade-up"><i class="fas fa-hand-peace"></i><h3 id="adv3Title">Домашние соусы</h3><p id="adv3Desc">Чесночный, острый, йогуртовый — только натуральные рецепты.</p></div>
+            <div class="card fade-up"><i class="fas fa-clock"></i><h3 id="adv4Title">До 22:00</h3><p id="adv4Desc">Работаем допоздна, идеально для ужина после прогулки по Праге.</p></div>
+        </div>
+    </section>
+
+    <!-- Услуги / то что предлагаем (блюда) -->
+    <section id="services">
+        <h2 class="section-title" id="servicesTitle">🍽️ Наши хиты</h2>
+        <div class="services-grid">
+            <div class="service-item card fade-up"><i class="fas fa-utensils"></i><h3 id="serv1">Классический Дёнер</h3><p id="serv1Desc">Лаваш/тандыр, курица или телятина, овощи, соус на выбор.</p><div class="price-tag">190 Kč</div></div>
+            <div class="service-item card fade-up"><i class="fas fa-cheese"></i><h3 id="serv2">Дёнер зе сыром</h3><p id="serv2Desc">Двойная порция сыра чеддер, карамелизированный лук.</p><div class="price-tag">230 Kč</div></div>
+            <div class="service-item card fade-up"><i class="fas fa-fries"></i><h3 id="serv3">Кебаб тарелка</h3><p id="serv3Desc">Мясо, рис булгур, салат фри, питы и соус на выбор.</p><div class="price-tag">260 Kč</div></div>
+            <div class="service-item card fade-up"><i class="fas fa-drumstick-bite"></i><h3 id="serv4">Дёнер ролл</h3><p id="serv4Desc">Сочная начинка в тонкой лепешке + картофель фри.</p><div class="price-tag">210 Kč</div></div>
+        </div>
+    </section>
+
+    <!-- Ассортимент (добавочные позиции) -->
+    <section id="assortment">
+        <h2 class="section-title" id="assortTitle">🥙 Расширенное меню</h2>
+        <div class="assortment-grid">
+            <div class="assort-item card fade-up"><i class="fas fa-pepper-hot"></i><h3 id="ass1">Острый Аджапсандал</h3><p id="ass1Desc">Запеченные баклажаны с дёнер мясом и перцем халапеньо</p><div class="price-tag">245 Kč</div></div>
+            <div class="assort-item card fade-up"><i class="fas fa-mug-hot"></i><h3 id="ass2">Турецкий чай</h3><p id="ass2Desc">Ароматный чай в стакане тюльпан, в подарок при заказе от 400 Kč</p><div class="price-tag">50 Kč</div></div>
+            <div class="assort-item card fade-up"><i class="fas fa-wine-bottle"></i><h3 id="ass3">Айран</h3><p id="ass3Desc">Освежающий кисломолочный напиток йогурта и соли</p><div class="price-tag">55 Kč</div></div>
+            <div class="assort-item card fade-up"><i class="fas fa-salad"></i><h3 id="ass4">Фалафель веган</h3><p id="ass4Desc">Нутовые котлеты, тахини, свежий микс салата</p><div class="price-tag">175 Kč</div></div>
+        </div>
+    </section>
+
+    <!-- GOOGLE MAPS из ссылки -->
+    <section>
+        <h2 class="section-title" id="mapSectionTitle">📍 Наша локация в Праге</h2>
+        <div class="map-container">
+            <!-- Вставляем точную карту из Google Maps по координатам (50.1003563, 14.3880414) -->
+            <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2559.790301054038!2d14.385466!3d50.1003563!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x470b953c713e573b%3A0x75d350021657cfcf!2sSuper%20Doner%20Kebab!5e0!3m2!1sen!2scz!4v1714567890123!5m2!1sen!2scz" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </div>
+        <p style="margin-top: 20px; text-align: center; opacity: 0.8;" id="addressText">📍 Praha 6, Bubenečská / blízko stanice Dejvická — Otevírací doba: Po–Ne 11:00–22:00</p>
+    </section>
+
+    <footer>
+        <p>© 2025 SUPER DONER KEBAB — <span id="footerRights">Традиционный вкус и современная дерзость</span></p>
+    </footer>
+</div>
+
+<script>
+    // МУЛЬТИЯЗЫЧНЫЙ СЛОВАРЬ (cs, en, de, ru)
+    const translations = {
+        cs: {
+            heroTitle: "Super Doner Kebab",
+            heroDesc: "Šťavnatý turecký kebab, křupavá zelenina, tajné omáčky – přímo v srdci Prahy. Otevřeno denně.",
+            btnText: "Zobrazit menu",
+            mapBtnText: "Najít nás",
+            advTitle: "🏆 Proč my?",
+            adv1Title: "Ohnivý gril",
+            adv1Desc: "Maso na vertikálním grilu, šťavnatý doner s křupavou kůrkou.",
+            adv2Title: "Čerstvá zelenina",
+            adv2Desc: "Denní dodávky, křupavý salát, rajčata, paprika a cibule.",
+            adv3Title: "Domácí omáčky",
+            adv3Desc: "Česneková, pálivá, jogurtová – pouze přírodní receptury.",
+            adv4Title: "Do 22:00",
+            adv4Desc: "Jsme otevřeni do pozdních hodin, ideální na večeři.",
+            servicesTitle: "🍽️ Naše hity",
+            serv1: "Klasický Doner",
+            serv1Desc: "Lavaš/tandyr, kuřecí nebo telecí, zelenina, omáčka dle výběru.",
+            serv2: "Doner se sýrem",
+            serv2Desc: "Dvojitá porce čedaru, karamelizovaná cibule.",
+            serv3: "Kebab talíř",
+            serv3Desc: "Maso, bulgurová rýže, salát, pitové pečivo a omáčka.",
+            serv4: "Doner roll",
+            serv4Desc: "Šťavnatá náplň v tenké placka + hranolky.",
+            assortTitle: "🥙 Rozšířené menu",
+            ass1: "Pálivý Adjapsandal",
+            ass1Desc: "Pečený lilek s doner masem a jalapeño",
+            ass2: "Turecký čaj",
+            ass2Desc: "Voňavý čaj ve sklenici tulipán, zdarma při objednávce nad 400 Kč",
+            ass3: "Ayran",
+            ass3Desc: "Osvěžující nápoj z jogurtu a soli",
+            ass4: "Falafel vegan",
+            ass4Desc: "Cizrnové karbanátky, tahini, čerstvý salát",
+            mapSectionTitle: "📍 Naše poloha v Praze",
+            addressText: "📍 Praha 6, Bubenečská / blízko stanice Dejvická — Otevírací doba: Po–Ne 11:00–22:00",
+            footerRights: "Tradiční chuť a moderní drzost"
+        },
+        en: {
+            heroTitle: "Super Doner Kebab",
+            heroDesc: "Juicy Turkish doner, crunchy veggies, secret sauces — right in the heart of Prague. Open daily.",
+            btnText: "See menu",
+            mapBtnText: "Find us",
+            advTitle: "🏆 Why choose us?",
+            adv1Title: "Flame grill",
+            adv1Desc: "Meat on vertical rotisserie, juicy doner with crispy crust.",
+            adv2Title: "Fresh veggies",
+            adv2Desc: "Daily delivery, crunchy salad, tomatoes, peppers, onions.",
+            adv3Title: "House sauces",
+            adv3Desc: "Garlic, spicy, yogurt — only natural recipes.",
+            adv4Title: "Until 10 pm",
+            adv4Desc: "Open late, perfect for dinner after Prague walk.",
+            servicesTitle: "🍽️ Our hits",
+            serv1: "Classic Doner",
+            serv1Desc: "Lavash/tandoor, chicken or veal, veggies, sauce of choice.",
+            serv2: "Cheese Doner",
+            serv2Desc: "Double cheddar cheese, caramelized onions.",
+            serv3: "Kebab plate",
+            serv3Desc: "Meat, bulgur rice, side salad, pita and sauce.",
+            serv4: "Doner roll",
+            serv4Desc: "Juicy filling in thin wrap + french fries.",
+            assortTitle: "🥙 Extended menu",
+            ass1: "Spicy Adjapsandal",
+            ass1Desc: "Baked eggplant with doner meat & jalapeño",
+            ass2: "Turkish tea",
+            ass2Desc: "Aromatic tea in tulip glass, free with order over 400 CZK",
+            ass3: "Ayran",
+            ass3Desc: "Refreshing yogurt & salt drink",
+            ass4: "Falafel vegan",
+            ass4Desc: "Chickpea patties, tahini, fresh salad mix",
+            mapSectionTitle: "📍 Our location in Prague",
+            addressText: "📍 Prague 6, Bubenečská / near Dejvická station — Opening hours: Mon–Sun 11 am–10 pm",
+            footerRights: "Traditional taste & modern attitude"
+        },
+        de: {
+            heroTitle: "Super Doner Kebab",
+            heroDesc: "Saftiger türkischer Döner, knackiges Gemüse, geheime Soßen – mitten in Prag. Täglich geöffnet.",
+            btnText: "Menü anzeigen",
+            mapBtnText: "Finden Sie uns",
+            advTitle: "🏆 Warum wir?",
+            adv1Title: "Flammengrill",
+            adv1Desc: "Fleisch vom Vertikalgrill, saftiger Döner mit knuspriger Kruste.",
+            adv2Title: "Frisches Gemüse",
+            adv2Desc: "Tägliche Lieferung, knackiger Salat, Tomaten, Paprika, Zwiebeln.",
+            adv3Title: "Haussossen",
+            adv3Desc: "Knoblauch, scharf, Joghurt – nur natürliche Rezepte.",
+            adv4Title: "Bis 22 Uhr",
+            adv4Desc: "Lange geöffnet, ideal für Abendessen nach einem Spaziergang.",
+            servicesTitle: "🍽️ Unsere Hits",
+            serv1: "Klassischer Döner",
+            serv1Desc: "Lavash/Tandir, Hähnchen oder Kalb, Gemüse, Soße nach Wahl.",
+            serv2: "Käse-Döner",
+            serv2Desc: "Doppelte Portion Cheddar, karamellisierte Zwiebeln.",
+            serv3: "Döner Teller",
+            serv3Desc: "Fleisch, Bulgurreis, Salat, Fladenbrot und Soße.",
+            serv4: "Döner Rolle",
+            serv4Desc: "Saftige Füllung im dünnen Wrap + Pommes.",
+            assortTitle: "🥙 Erweitertes Menü",
+            ass1: "Scharfer Adjapsandal",
+            ass1Desc: "Gebackene Aubergine mit Dönerfleisch & Jalapeño",
+            ass2: "Türkischer Tee",
+            ass2Desc: "Aromatischer Tee im Tulpenglas, gratis ab 400 CZK",
+            ass3: "Ayran",
+            ass3Desc: "Erfrischendes Joghurt-Salz-Getränk",
+            ass4: "Falafel vegan",
+            ass4Desc: "Kichererbsen-Patties, Tahini, frischer Salat",
+            mapSectionTitle: "📍 Unser Standort in Prag",
+            addressText: "📍 Prag 6, Bubenečská / nahe Station Dejvická — Öffnungszeiten: Mo–So 11–22 Uhr",
+            footerRights: "Traditioneller Geschmack & moderne Einstellung"
+        },
+        ru: {
+            heroTitle: "Super Doner Kebab",
+            heroDesc: "Сочный турецкий дёнер, хрустящие овощи, секретные соусы — прямо в сердце Праги. Работаем ежедневно.",
+            btnText: "Посмотреть меню",
+            mapBtnText: "Как найти",
+            advTitle: "🏆 Почему мы?",
+            adv1Title: "Гриль-огонь",
+            adv1Desc: "Мясо на вертикальном гриле, сочный дёнер с хрустящей корочкой.",
+            adv2Title: "Свежайшие овощи",
+            adv2Desc: "Ежедневная доставка, хрустящий салат, помидоры, перец и лук.",
+            adv3Title: "Домашние соусы",
+            adv3Desc: "Чесночный, острый, йогуртовый — только натуральные рецепты.",
+            adv4Title: "До 22:00",
+            adv4Desc: "Работаем допоздна, идеально для ужина после прогулки по Праге.",
+            servicesTitle: "🍽️ Наши хиты",
+            serv1: "Классический Дёнер",
+            serv1Desc: "Лаваш/тандыр, курица или телятина, овощи, соус на выбор.",
+            serv2: "Дёнер с сыром",
+            serv2Desc: "Двойная порция сыра чеддер, карамелизированный лук.",
+            serv3: "Кебаб тарелка",
+            serv3Desc: "Мясо, рис булгур, салат фри, питы и соус на выбор.",
+            serv4: "Дёнер ролл",
+            serv4Desc: "Сочная начинка в тонкой лепешке + картофель фри.",
+            assortTitle: "🥙 Расширенное меню",
+            ass1: "Острый Аджапсандал",
+            ass1Desc: "Запеченные баклажаны с дёнер мясом и перцем халапеньо",
+            ass2: "Турецкий чай",
+            ass2Desc: "Ароматный чай в стакане тюльпан, в подарок при заказе от 400 Kč",
+            ass3: "Айран",
+            ass3Desc: "Освежающий кисломолочный напиток йогурта и соли",
+            ass4: "Фалафель веган",
+            ass4Desc: "Нутовые котлеты, тахини, свежий микс салата",
+            mapSectionTitle: "📍 Наша локация в Праге",
+            addressText: "📍 Прага 6, Бубенечска / рядом со станцией Дейвицка — Часы работы: Пн–Вс 11:00–22:00",
+            footerRights: "Традиционный вкус и современная дерзость"
+        }
+    };
+
+    let currentLang = 'ru'; // по дефолту русский (можно поменять, но пользователь сам выберет)
+
+    function applyLanguage(lang) {
+        const t = translations[lang];
+        if (!t) return;
+        document.getElementById('heroTitle').innerText = t.heroTitle;
+        document.getElementById('heroDesc').innerText = t.heroDesc;
+        document.getElementById('btnText').innerText = t.btnText;
+        document.getElementById('mapBtnText').innerText = t.mapBtnText;
+        document.getElementById('advTitle').innerText = t.advTitle;
+        document.getElementById('adv1Title').innerText = t.adv1Title;
+        document.getElementById('adv1Desc').innerText = t.adv1Desc;
+        document.getElementById('adv2Title').innerText = t.adv2Title;
+        document.getElementById('adv2Desc').innerText = t.adv2Desc;
+        document.getElementById('adv3Title').innerText = t.adv3Title;
+        document.getElementById('adv3Desc').innerText = t.adv3Desc;
+        document.getElementById('adv4Title').innerText = t.adv4Title;
+        document.getElementById('adv4Desc').innerText = t.adv4Desc;
+        document.getElementById('servicesTitle').innerText = t.servicesTitle;
+        document.getElementById('serv1').innerText = t.serv1;
+        document.getElementById('serv1Desc').innerText = t.serv1Desc;
+        document.getElementById('serv2').innerText = t.serv2;
+        document.getElementById('serv2Desc').innerText = t.serv2Desc;
+        document.getElementById('serv3').innerText = t.serv3;
+        document.getElementById('serv3Desc').innerText = t.serv3Desc;
+        document.getElementById('serv4').innerText = t.serv4;
+        document.getElementById('serv4Desc').innerText = t.serv4Desc;
+        document.getElementById('assortTitle').innerText = t.assortTitle;
+        document.getElementById('ass1').innerText = t.ass1;
+        document.getElementById('ass1Desc').innerText = t.ass1Desc;
+        document.getElementById('ass2').innerText = t.ass2;
+        document.getElementById('ass2Desc').innerText = t.ass2Desc;
+        document.getElementById('ass3').innerText = t.ass3;
+        document.getElementById('ass3Desc').innerText = t.ass3Desc;
+        document.getElementById('ass4').innerText = t.ass4;
+        document.getElementById('ass4Desc').innerText = t.ass4Desc;
+        document.getElementById('mapSectionTitle').innerText = t.mapSectionTitle;
+        document.getElementById('addressText').innerText = t.addressText;
+        document.getElementById('footerRights').innerText = t.footerRights;
+        
+        // active class
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+            if(btn.getAttribute('data-lang') === lang) btn.classList.add('active');
+            else btn.classList.remove('active');
+        });
+        currentLang = lang;
+    }
+
+    // Обработка кнопок языка
+    document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const lang = btn.getAttribute('data-lang');
+            applyLanguage(lang);
+        });
+    });
+
+    // Плавный скролл к карте и меню
+    document.getElementById('mapBtn').addEventListener('click', () => {
+        document.querySelector('.map-container').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    document.getElementById('menuBtn').addEventListener('click', () => {
+        document.getElementById('services').scrollIntoView({ behavior: 'smooth' });
+    });
+
+    // Анимация при скролле fade-up
+    const faders = document.querySelectorAll('.fade-up');
+    const appearOptions = { threshold: 0.15, rootMargin: "0px 0px -40px 0px" };
+    const appearOnScroll = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if(entry.isIntersecting) entry.target.classList.add('appear');
+        });
+    }, appearOptions);
+    faders.forEach(f => appearOnScroll.observe(f));
+
+    // Убираем интро и показываем контент
+    window.addEventListener('load', () => {
+        setTimeout(() => {
+            const loader = document.getElementById('introLoader');
+            loader.classList.add('hide');
+            const container = document.getElementById('siteContainer');
+            container.classList.add('visible');
+        }, 2300); // анимация 2.3 секунды
+    });
+    // русский по умолчанию
+    applyLanguage('ru');
+</script>
+</body>
+</html>
